@@ -176,6 +176,8 @@
   .bc-tabla .bc-mas{color:var(--verde);}
   .bc-tabla .bc-s{color:var(--texto-muted);}
   .bc-tabla tr.bc-dia td{background:#f6f6f4;font-size:11px;font-weight:600;color:var(--texto-muted);padding:4px 3px;}
+  .pago-tag{display:inline-block;font-size:10px;font-weight:600;border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap;}
+  .pago-ok{background:#e3f4e8;color:#1e7a3c;} .pago-pend{background:#fef0e0;color:#a35a00;}
   /* Conciliación facturas ↔ banco (Facturas) */
   .cc-bloque{border-top:0.5px solid var(--gris-borde);padding:10px 0;}
   .cc-bloque:first-of-type{border-top:none;padding-top:0;}
@@ -960,6 +962,28 @@ document.getElementById('conciliacion').addEventListener('click',e=>{
   renderConciliacion();
 });
 
+// Estado de pago de cada factura: proveedor|nº factura → {pagada, fecha, reciente}
+let facEstado='todas';
+function estadoFacturas(){
+  const m={};
+  rawConciliacion.forEach(x=>{
+    if(x.Tipo!=='Factura pagada'&&x.Tipo!=='Factura sin pago') return;
+    const num=String(x.Detalle||'').replace(/^Factura /,'').trim();
+    const k=((x.Proveedor||'').trim()+'|'+num).toLowerCase();
+    m[k]=x.Tipo==='Factura pagada'?{pagada:true,fecha:String(x.Estado||'').replace(/^Pagada /,'').slice(0,10)}:{pagada:false,reciente:x.Estado==='Reciente'};
+  });
+  return m;
+}
+function etiquetaPago(e){
+  if(!e) return '';
+  if(e.pagada){const f=e.fecha;return ` <span class="pago-tag pago-ok">Pagada${f?' '+f.slice(8,10)+'/'+f.slice(5,7):''}</span>`;}
+  return ` <span class="pago-tag pago-pend">Pendiente${e.reciente?' (reciente)':''}</span>`;
+}
+document.getElementById('facturas-detalle').addEventListener('click',e=>{
+  const b=e.target.closest('[data-facest]'); if(!b) return;
+  facEstado=b.dataset.facest; renderFacturas();
+});
+
 function renderFacturas(){
   renderPorClasificar();
   renderConciliacion();
@@ -990,10 +1014,19 @@ function renderFacturas(){
   if(!sortedProv.length) html1+=`<tr><td colspan="4" style="text-align:center;color:var(--texto-light);padding:20px">Sin facturas este mes</td></tr>`;
   html1+=`<tr class="total-row"><td>Total</td><td class="r">${totFac}</td><td class="r">${fmtD(totSin)}</td><td class="r">${fmtD(totCon)}</td></tr></tbody></table></div>`;
   document.getElementById('facturas-resumen').innerHTML=html1;
-  const detalle=[...facsMes].sort((a,b)=>{const da=parseFecha(a.Fecha||a['Fecha']),db=parseFecha(b.Fecha||b['Fecha']);return db-da;});
+  // Estado de pago (pestaña "Conciliación": casada con un pago del banco o no), desde enero 2025
+  const estados=estadoFacturas(),estadoDe=r=>estados[((r.Proveedor||'').trim()+'|'+String(r['Número Factura']||'').trim()).toLowerCase()];
+  const totalDe=r=>{const bi=parseFloat(r['Base Imponible']||r['Base Imponible (€)'])||0,iva=parseFloat(r['IVA (€)']||r['IVA'])||0;return parseFloat(r['Total (€)']||r['Total'])||bi+iva;};
+  const todas=[...facsMes].sort((a,b)=>{const da=parseFecha(a.Fecha||a['Fecha']),db=parseFecha(b.Fecha||b['Fecha']);return db-da;});
+  const pend=todas.filter(r=>{const e=estadoDe(r);return e&&!e.pagada;}),pag=todas.filter(r=>{const e=estadoDe(r);return e&&e.pagada;});
+  const detalle=facEstado==='pagadas'?pag:facEstado==='pendientes'?pend:todas;
   let totDS=0,totDC=0;
-  detalle.forEach(r=>{const bi=parseFloat(r['Base Imponible']||r['Base Imponible (€)'])||0,iva=parseFloat(r['IVA (€)']||r['IVA'])||0;totDS+=bi;totDC+=parseFloat(r['Total (€)']||r['Total'])||bi+iva;});
-  let html2=`<div class="section"><div class="section-title">Detalle de facturas</div><table class="data-table"><thead><tr><th>Fecha</th><th>Proveedor</th><th class="r">Sin IVA</th><th class="r">Con IVA</th></tr></thead><tbody>`;
+  detalle.forEach(r=>{const bi=parseFloat(r['Base Imponible']||r['Base Imponible (€)'])||0;totDS+=bi;totDC+=totalDe(r);});
+  const chip=(k,t)=>`<button class="pl-tipo${facEstado===k?' on':''}" data-facest="${k}">${t}</button>`;
+  let html2=`<div class="section"><div class="section-title">Detalle de facturas</div>
+    <div class="pl-tipos" style="margin-bottom:8px">${chip('todas',`Todas · ${todas.length}`)}${chip('pagadas',`Pagadas · ${pag.length}`)}${chip('pendientes',`Pendientes · ${pend.length}`)}</div>
+    ${pend.length?`<div class="pl-aviso">Pendiente de pago este mes: <b>${fmtD(pend.reduce((s,r)=>s+totalDe(r),0))}</b> en ${pend.length} ${pend.length===1?'factura':'facturas'} (con IVA). "Pendiente" = sin un pago que case en el banco: puede estar sin pagar, pagada en efectivo o por otro importe.</div>`:''}
+    <table class="data-table"><thead><tr><th>Fecha</th><th>Proveedor</th><th class="r">Sin IVA</th><th class="r">Con IVA</th></tr></thead><tbody>`;
   detalle.forEach(r=>{
     const d=parseFecha(r.Fecha||r['Fecha']);
     const fechaStr=d?`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getFullYear()).slice(2)}`:'';
@@ -1004,7 +1037,7 @@ function renderFacturas(){
     // Si la factura tiene enlace al PDF en Drive, la fila se puede tocar para abrirlo
     const pdf=/^https:\/\//.test(r['Enlace PDF']||'')?r['Enlace PDF']:'';
     const trPdf=pdf?` class="fila-pdf" data-pdf="${pdf}" data-titulo="${prov.replace(/"/g,'&quot;')} · ${fechaStr}" title="Ver el PDF de la factura"`:'';
-    html2+=`<tr${trPdf}><td style="font-size:11px;color:var(--texto-muted);white-space:nowrap">${fechaStr}</td><td><span class="badge ${badgeClass[catLabel]}">${catLabel}</span>${pdf?' <span class="pdf-ico">PDF ›</span>':''}<br><span style="font-size:12px;font-weight:500">${prov}</span></td><td class="r">${fmtD(bi)}</td><td class="r">${fmtD(total)}</td></tr>`;
+    html2+=`<tr${trPdf}><td style="font-size:11px;color:var(--texto-muted);white-space:nowrap">${fechaStr}</td><td><span class="badge ${badgeClass[catLabel]}">${catLabel}</span>${pdf?' <span class="pdf-ico">PDF ›</span>':''}<br><span style="font-size:12px;font-weight:500">${prov}</span>${etiquetaPago(estadoDe(r))}</td><td class="r">${fmtD(bi)}</td><td class="r">${fmtD(total)}</td></tr>`;
   });
   if(!detalle.length) html2+=`<tr><td colspan="4" style="text-align:center;color:var(--texto-light);padding:20px">Sin facturas este mes</td></tr>`;
   html2+=`<tr class="total-row"><td colspan="2">Total (${detalle.length} facturas)</td><td class="r">${fmtD(totDS)}</td><td class="r">${fmtD(totDC)}</td></tr></tbody></table></div>`;
