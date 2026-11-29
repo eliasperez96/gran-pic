@@ -1839,7 +1839,7 @@ function mapaBancoMensual(){
     if(/^\d{4}-\d{2}$/.test(k)&&!isNaN(c)&&!isNaN(s))m[k]={comisiones:c,seguros:s,fuente:x.Fuente,
       // caja (solo meses con datos del banco), con signo: + entra, − sale
       saldo:num(x['Saldo final']),cobros:num(x['Cobros clientes']),otrosCobros:num(x['Otros cobros']),proveedores:num(x['Pagos proveedores']),
-      personalAAPP:num(x['Personal y AAPP']),sociedades:num(x['Impuesto sociedades']),prestamo:num(x['Préstamo']),inversiones:num(x.Inversiones),
+      nominas:num(x['Nóminas netas']),tgss:num(x['Seguridad Social']),irpf:num(x.IRPF),iva:num(x.IVA),sociedades:num(x['Impuesto sociedades']),prestamo:num(x['Préstamo']),inversiones:num(x.Inversiones),
       socios:num(x.Socios),traspasos:num(x.Traspasos),ventasEfectivo:num(x['Ventas en efectivo'])};});
   return m;
 }
@@ -1971,7 +1971,7 @@ function puenteCaja(R,ini,fin){
   const bm=mapaBancoMensual(),mes=x=>isoDia(x).slice(0,7);
   const prev=mes(new Date(ini.getFullYear(),ini.getMonth()-1,1)),mFin=mes(fin);
   if(!bm[prev]||bm[prev].saldo===null||!bm[mFin]||bm[mFin].saldo===null) return null;
-  const k=['cobros','otrosCobros','proveedores','personalAAPP','sociedades','prestamo','inversiones','socios','traspasos'],t={};
+  const k=['cobros','otrosCobros','proveedores','nominas','tgss','irpf','iva','sociedades','prestamo','inversiones','socios','traspasos'],t={};
   k.forEach(x=>t[x]=0);
   for(let m=mes(ini);m<=mFin;m=mes(new Date(+m.slice(0,4),+m.slice(5),1))){
     const x=bm[m]; if(!x||x.cobros===null) return null;
@@ -1979,12 +1979,15 @@ function puenteCaja(R,ini,fin){
   }
   const gastos=R.ventas-R.ebitda-R.personal;            // todo lo que resta en el EBITDA salvo personal (sin IVA)
   const ivaNeto=(R.ventasIVA-R.ventas)-R.ivaSoportado;    // IVA repercutido − soportado del periodo
-  const dCli=t.cobros-R.ventasIVA, dProv=(gastos+R.ivaSoportado)+t.proveedores, dAAPP=(R.personal+ivaNeto)+t.personalAAPP;
+  const pagosAAPP=t.nominas+t.tgss+t.irpf+t.iva;
+  const dCli=t.cobros-R.ventasIVA, dProv=(gastos+R.ivaSoportado)+t.proveedores, dAAPP=(R.personal+ivaNeto)+pagosAAPP;
   const circ=dCli+dProv+dAAPP, expl=R.ebitda+circ+t.sociedades;
   const fin_=t.prestamo+t.inversiones+t.socios+t.traspasos+t.otrosCobros, varT=expl+fin_;
   const s0=bm[prev].saldo,s1=bm[mFin].saldo;
   return {ebitda:R.ebitda,sociedades:t.sociedades,dCli,dProv,dAAPP,circ,expl,prestamo:t.prestamo,inversiones:t.inversiones,
-    socios:t.socios,traspasos:t.traspasos,otrosCobros:t.otrosCobros,fin:fin_,varT,s0,s1,check:varT-(s1-s0)};
+    socios:t.socios,traspasos:t.traspasos,otrosCobros:t.otrosCobros,fin:fin_,varT,s0,s1,check:varT-(s1-s0),
+    // pagos a Hacienda y Seguridad Social (detalle)
+    tgss:t.tgss,iva:t.iva,ivaDevengado:ivaNeto,irpf:t.irpf,totalHSS:t.tgss+t.iva+t.sociedades+t.irpf};
 }
 function renderPL(){
   const seg=(attr,opts,act)=>`<div class="pl-seg">${Object.entries(opts).map(([k,t])=>`<button data-${attr}="${k}" class="${k===act?'on':''}">${t}</button>`).join('')}</div>`;
@@ -2083,7 +2086,14 @@ function renderPL(){
       +C('<b>Variación de tesorería</b>','varT',{cls:'pl-tot pl-linea'})
       +C('Tesorería inicial (banco)','s0')
       +C('<b>Tesorería final (banco)</b>','s1',{cls:'pl-tot'})
-      +(chk>1?C('Check: calculada − banco','check'):'');
+      +(chk>1?C('Check: calculada − banco','check'):'')
+      +vacia+`<tr><td colspan="5" style="font-size:11px;font-weight:700;color:var(--texto-muted);padding-top:6px">PAGOS A HACIENDA Y SEGURIDAD SOCIAL</td></tr>`
+      +C('Seguridad Social (TGSS)','tgss')
+      +C('IVA pagado (mod. 303)','iva')
+      +C('IVA devengado en el periodo','ivaDevengado',{cls:'pl-pct'})
+      +C('Impuesto de sociedades (mod. 200/202)','sociedades')
+      +C('IRPF (mod. 111 y 115)','irpf')
+      +C('<b>Total</b>','totalHSS',{cls:'pl-tot'});
   }
   html+=`</tbody></table>`;
   if(A.sinFactura||B.sinFactura) html+=`<div style="font-size:11px;color:var(--texto-muted);margin-top:8px">Incluye pagos del banco sin factura (sin IVA estimado): ${n0(A.sinFactura)} € en ${plPeriodo.anio}${B.sinFactura?` y ${n0(B.sinFactura)} € en ${pa.anio}`:''}. Los proveedores con * tienen alguno. Detalle en Facturas › Conciliación.</div>`;
