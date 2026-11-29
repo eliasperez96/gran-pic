@@ -948,7 +948,7 @@ function renderConciliacion(){
     });
     return h+`</div></div>`;
   };
-  cont.innerHTML=`<div class="section"><div class="section-title">Conciliación con el banco · desde enero 2026</div>`
+  cont.innerHTML=`<div class="section"><div class="section-title">Conciliación con el banco · desde enero 2025</div>`
     +bloque('Pago sin factura','Pagos sin factura','Pagos a proveedores del banco que no casan con ninguna factura de la Lista: falta pedir la factura (o el proveedor no está en el Maestro). "Reciente": puede llegar aún.')
     +bloque('Factura sin pago','Facturas sin pago','Facturas de la Lista sin un pago que case en el banco: pendientes de pagar, pagadas en efectivo o con importe distinto. "Reciente": aún dentro de plazo.')
     +`</div>`;
