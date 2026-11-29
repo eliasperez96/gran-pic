@@ -1837,9 +1837,10 @@ function mapaBancoMensual(){
   const num=v=>v===''||v===null||v===undefined||isNaN(parseFloat(v))?null:parseFloat(v);
   rawBancoMensual.forEach(x=>{const k=(x.Mes||'').toString().slice(0,7);const c=parseFloat(x['Comisiones bancarias']),s=parseFloat(x.Seguros);
     if(/^\d{4}-\d{2}$/.test(k)&&!isNaN(c)&&!isNaN(s))m[k]={comisiones:c,seguros:s,fuente:x.Fuente,
-      // caja (solo meses con datos del banco)
-      saldo:num(x['Saldo final']),impuestos:num(x.Impuestos),prestamo:num(x['Préstamo']),inversiones:num(x.Inversiones),
-      efectivoIngresado:num(x['Efectivo ingresado']),ventasEfectivo:num(x['Ventas en efectivo'])};});
+      // caja (solo meses con datos del banco), con signo: + entra, − sale
+      saldo:num(x['Saldo final']),cobros:num(x['Cobros clientes']),otrosCobros:num(x['Otros cobros']),proveedores:num(x['Pagos proveedores']),
+      personalAAPP:num(x['Personal y AAPP']),sociedades:num(x['Impuesto sociedades']),prestamo:num(x['Préstamo']),inversiones:num(x.Inversiones),
+      socios:num(x.Socios),traspasos:num(x.Traspasos),ventasEfectivo:num(x['Ventas en efectivo'])};});
   return m;
 }
 
@@ -1959,21 +1960,31 @@ function rangoVistaPL(p,modo,corte){
   if(modo==='ltm') return [p.tipo==='semana'||p.tipo==='p4'?masDias(fin,-363):new Date(fin.getFullYear()-1,fin.getMonth(),fin.getDate()+1),fin];
   return [ini,fin];
 }
-/** Puente de caja de un periodo de meses completos (o el mes en curso): saldo inicial del banco + EBITDA ± partidas
- *  que no están en el EBITDA = saldo final. "Otros" es la diferencia que queda (desfases de pago, nóminas…). */
+/** Flujo de caja (método indirecto, como el estado de flujos de la gestoría) de un periodo de meses completos,
+ *  con los movimientos del banco ("Banco mensual", agrupados y con signo) en lugar del balance:
+ *   EBITDA + Δ circulante − impuesto de sociedades = flujo de explotación; + financiación y otros = variación de tesorería.
+ *  Δ circulante = lo devengado en el P&L frente a lo cobrado/pagado en el banco:
+ *   clientes = cobros − ventas con IVA · proveedores = gastos con IVA − pagos · personal y AA.PP. = (personal + IVA neto
+ *   devengado) − (netos, SS, IRPF, IVA pagados). Por construcción la variación calculada = la del saldo del banco. */
 function puenteCaja(R,ini,fin){
   if(plCal!=='cont'||ini.getDate()!==1) return null;
   const bm=mapaBancoMensual(),mes=x=>isoDia(x).slice(0,7);
   const prev=mes(new Date(ini.getFullYear(),ini.getMonth()-1,1)),mFin=mes(fin);
   if(!bm[prev]||bm[prev].saldo===null||!bm[mFin]||bm[mFin].saldo===null) return null;
-  let imp=0,pres=0,inv=0,efI=0,efV=0;
+  const k=['cobros','otrosCobros','proveedores','personalAAPP','sociedades','prestamo','inversiones','socios','traspasos'],t={};
+  k.forEach(x=>t[x]=0);
   for(let m=mes(ini);m<=mFin;m=mes(new Date(+m.slice(0,4),+m.slice(5),1))){
-    const x=bm[m]; if(!x||x.impuestos===null) return null;
-    imp+=x.impuestos;pres+=x.prestamo;inv+=x.inversiones;efI+=x.efectivoIngresado;efV+=x.ventasEfectivo;
+    const x=bm[m]; if(!x||x.cobros===null) return null;
+    k.forEach(c=>t[c]+=x[c]||0);
   }
-  const s0=bm[prev].saldo,s1=bm[mFin].saldo,iva=(R.ventasIVA-R.ventas)-R.ivaSoportado,efe=-(efV-efI);
-  const conocido=R.ebitda+iva-imp-pres-inv+efe;
-  return {s0,s1,ebitda:R.ebitda,iva,imp:-imp,pres:-pres,inv:-inv,efe,otros:(s1-s0)-conocido};
+  const gastos=R.ventas-R.ebitda-R.personal;            // todo lo que resta en el EBITDA salvo personal (sin IVA)
+  const ivaNeto=(R.ventasIVA-R.ventas)-R.ivaSoportado;    // IVA repercutido − soportado del periodo
+  const dCli=t.cobros-R.ventasIVA, dProv=(gastos+R.ivaSoportado)+t.proveedores, dAAPP=(R.personal+ivaNeto)+t.personalAAPP;
+  const circ=dCli+dProv+dAAPP, expl=R.ebitda+circ+t.sociedades;
+  const fin_=t.prestamo+t.inversiones+t.socios+t.traspasos+t.otrosCobros, varT=expl+fin_;
+  const s0=bm[prev].saldo,s1=bm[mFin].saldo;
+  return {ebitda:R.ebitda,sociedades:t.sociedades,dCli,dProv,dAAPP,circ,expl,prestamo:t.prestamo,inversiones:t.inversiones,
+    socios:t.socios,traspasos:t.traspasos,otrosCobros:t.otrosCobros,fin:fin_,varT,s0,s1,check:varT-(s1-s0)};
 }
 function renderPL(){
   const seg=(attr,opts,act)=>`<div class="pl-seg">${Object.entries(opts).map(([k,t])=>`<button data-${attr}="${k}" class="${k===act?'on':''}">${t}</button>`).join('')}</div>`;
@@ -2054,15 +2065,25 @@ function renderPL(){
   if(cA||cB){
     const C=(t,k,o={})=>{const a=cA?cA[k]:null,b=cB?cB[k]:null;
       return `<tr ${attrs(o)}><td>${t}</td><td class="ant">${b===null?'':v0(b)}</td><td>${a===null?'':v0(a)}</td><td></td><td>${a!==null&&b!==null?dEur(a,b):''}</td></tr>`;};
-    html+=vacia+C('<b>Caja en el banco al inicio</b>','s0',{cls:'pl-tot'})
+    const chk=Math.max(Math.abs(cA?cA.check:0),Math.abs(cB?cB.check:0));
+    html+=vacia+`<tr><td colspan="5" style="font-size:11px;font-weight:700;color:var(--texto-muted);padding-top:6px">FLUJO DE CAJA (banco)</td></tr>`
       +C('EBITDA','ebitda')
-      +C('IVA cobrado neto (ventas − compras)','iva')
-      +C('Impuestos pagados (IVA, sociedades)','imp')
-      +C('Préstamo (recibido − cuotas)','pres')
-      +C('Inversiones','inv')
-      +C('Ventas en efectivo no ingresadas en el banco','efe')
-      +C('Otros (pagos y cobros de otros periodos, nóminas, SS, IRPF…)','otros')
-      +C('<b>Caja en el banco al final</b>','s1',{cls:'pl-tot pl-linea'});
+      +C('Impuesto sobre beneficios pagado','sociedades')
+      +C('Variación del circulante','circ',{abre:'circ'})
+      +C('Δ Clientes y efectivo no ingresado','dCli',{grupo:'circ'})
+      +C('Δ Proveedores y acreedores','dProv',{grupo:'circ'})
+      +C('Δ Personal y AA.PP. (IVA, IRPF, SS)','dAAPP',{grupo:'circ'})
+      +C('<b>Flujo de caja de explotación</b>','expl',{cls:'pl-tot pl-linea'})
+      +C('Financiación y otros','fin',{abre:'fincaja'})
+      +C('Préstamo (recibido − cuotas)','prestamo',{grupo:'fincaja'})
+      +C('Inversiones','inversiones',{grupo:'fincaja'})
+      +C('Socios y administradores','socios',{grupo:'fincaja'})
+      +C('Traspasos a otras cuentas propias','traspasos',{grupo:'fincaja'})
+      +C('Otros cobros','otrosCobros',{grupo:'fincaja'})
+      +C('<b>Variación de tesorería</b>','varT',{cls:'pl-tot pl-linea'})
+      +C('Tesorería inicial (banco)','s0')
+      +C('<b>Tesorería final (banco)</b>','s1',{cls:'pl-tot'})
+      +(chk>1?C('Check: calculada − banco','check'):'');
   }
   html+=`</tbody></table>`;
   if(A.sinFactura||B.sinFactura) html+=`<div style="font-size:11px;color:var(--texto-muted);margin-top:8px">Incluye pagos del banco sin factura (sin IVA estimado): ${n0(A.sinFactura)} € en ${plPeriodo.anio}${B.sinFactura?` y ${n0(B.sinFactura)} € en ${pa.anio}`:''}. Los proveedores con * tienen alguno. Detalle en Facturas › Conciliación.</div>`;
