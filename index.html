@@ -332,12 +332,12 @@
 
   <div class="tab-panel" id="panel-facturas">
     <div id="por-clasificar"></div>
-    <div id="conciliacion"></div>
     <div class="periodo-nav">
       <button class="periodo-btn" id="fac-prev">‹</button>
       <span class="periodo-label" id="fac-label">...</span>
       <button class="periodo-btn" id="fac-next">›</button>
     </div>
+    <div id="conciliacion"></div>
     <div id="facturas-resumen"></div>
     <div id="facturas-detalle"></div>
   </div>
@@ -928,13 +928,15 @@ function renderTop(sk,titulo,containerId){
 // ── Conciliación con el banco ────────────────────────────────────────────────
 // Pestaña "Conciliación" (banco.gs): pagos a proveedores sin factura en la Lista y facturas sin pago en el banco.
 const ccAbiertos=new Set();
+let ccAlcance='mes';  // 'mes' = el mes elegido en Facturas; 'todo' = desde enero 2025
 function renderConciliacion(){
   const cont=document.getElementById('conciliacion');
   if(!rawConciliacion.length){cont.innerHTML='';return;}
   const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const fc=d=>{const s=String(d||'').slice(0,10);return s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(2,4);};
   const bloque=(tipo,titulo,ayuda)=>{
-    const filas=rawConciliacion.filter(r=>r.Tipo===tipo);
+    const mesSel=`${facAño}-${String(facMes+1).padStart(2,'0')}`;
+    const filas=rawConciliacion.filter(r=>r.Tipo===tipo&&(ccAlcance==='todo'||String(r.Fecha||'').slice(0,7)===mesSel));
     const porProv={};
     filas.forEach(r=>{const k=r.Proveedor||'Sin identificar: '+String(r.Detalle||'').split(' · ')[0];(porProv[k]=porProv[k]||[]).push(r);});
     const total=filas.reduce((s,r)=>s+(parseFloat(r.Importe)||0),0);
@@ -950,12 +952,15 @@ function renderConciliacion(){
     });
     return h+`</div></div>`;
   };
-  cont.innerHTML=`<div class="section"><div class="section-title">Conciliación con el banco · desde enero 2025</div>`
+  const chipCc=(k,t)=>`<button class="pl-tipo${ccAlcance===k?' on':''}" data-ccalc="${k}">${t}</button>`;
+  cont.innerHTML=`<div class="section"><div class="section-title">Conciliación con el banco</div>
+    <div class="pl-tipos" style="margin-bottom:8px">${chipCc('mes',`${MESES[facMes]} ${facAño}`)}${chipCc('todo','Todo desde ene 2025')}</div>`
     +bloque('Pago sin factura','Pagos sin factura','Pagos a proveedores del banco que no casan con ninguna factura de la Lista: falta pedir la factura (o el proveedor no está en el Maestro). "Reciente": puede llegar aún.')
     +bloque('Factura sin pago','Facturas sin pago','Facturas de la Lista sin un pago que case en el banco: pendientes de pagar, pagadas en efectivo o con importe distinto. "Reciente": aún dentro de plazo.')
     +`</div>`;
 }
 document.getElementById('conciliacion').addEventListener('click',e=>{
+  const al=e.target.closest('[data-ccalc]'); if(al){ccAlcance=al.dataset.ccalc;renderConciliacion();return;}
   const el=e.target.closest('.cc-cab,.cc-prov'); if(!el) return;
   const id=el.classList.contains('cc-cab')?el.parentElement.dataset.cc:el.dataset.cc;
   ccAbiertos.has(id)?ccAbiertos.delete(id):ccAbiertos.add(id);
