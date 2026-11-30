@@ -175,6 +175,15 @@
   .bc-tabla .bc-c small{display:block;font-weight:400;color:var(--texto-muted);font-size:10.5px;}
   .bc-tabla .bc-mas{color:var(--verde);}
   .bc-tabla .bc-s{color:var(--texto-muted);}
+  .bc-tabla .bc-x{width:38%;font-size:11.5px;}
+  .bc-tabla .bc-x a{color:var(--azul,#2563eb);text-decoration:none;margin-right:6px;white-space:nowrap;}
+  .bc-x .bc-tag{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px;background:#bbb;}
+  .bc-tag.t-factura{background:#3b82f6}.bc-tag.t-falta{background:#f59e0b}.bc-tag.t-sinid{background:#ef4444}
+  .bc-tag.t-impuesto{background:#8b5cf6}.bc-tag.t-personal{background:#14b8a6}.bc-tag.t-cobro{background:#22c55e}
+  .bc-tag.t-banco{background:#94a3b8}.bc-tag.t-financ{background:#64748b}.bc-tag.t-gasto{background:#a78bfa}
+  .bc-filtros{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;}
+  .bc-filtros button{border:0.5px solid var(--gris-borde);background:#fff;border-radius:14px;padding:4px 10px;font-size:11.5px;cursor:pointer;}
+  .bc-filtros button.on{background:var(--texto,#222);color:#fff;}
   .bc-tabla tr.bc-dia td{background:#f6f6f4;font-size:11px;font-weight:600;color:var(--texto-muted);padding:4px 3px;}
   .pago-tag{display:inline-block;font-size:10px;font-weight:600;border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap;}
   .pago-ok{background:#e3f4e8;color:#1e7a3c;} .pago-pend{background:#fef0e0;color:#a35a00;}
@@ -2156,7 +2165,10 @@ async function pedirBanco(pin,desde,hasta){
   if(r.error) throw new Error(r.error);
   return r;
 }
+const BC_TIPOS={factura:'Facturas',falta:'Falta factura',sinid:'Sin identificar',cobro:'Cobros',personal:'Personal',impuesto:'Hacienda',banco:'Comisiones',gasto:'Seguros',financ:'Financiación'};
+let bcFiltro='todos',bcUltimo=null;
 function dibujarBanco(r,d){
+  bcUltimo=[r,d];
   const cont=document.getElementById('bc-contenido');
   const n2=x=>(x<0?'-':'')+Math.abs(x).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');
   const fdd=s=>`${s.slice(8,10)}/${s.slice(5,7)}/${s.slice(2,4)}`;
@@ -2168,10 +2180,16 @@ function dibujarBanco(r,d){
     <div class="bc-caja"><span>Entradas</span><b class="bc-mas">+${n2(ent)} €</b></div>
     <div class="bc-caja"><span>Salidas</span><b>${n2(sal)} €</b></div></div>`;
   if(r.primeraFecha&&isoDia(d)<r.primeraFecha) html+=`<div class="pl-aviso">Hay movimientos del banco desde el ${fdd(r.primeraFecha)}: antes de esa fecha no se ven.</div>`;
-  html+=`<div class="section"><div class="section-title">${mov.length} movimientos · actualizado ${fdd(r.actualizado||'')}</div><table class="bc-tabla"><tbody>`;
-  if(!mov.length) html+=`<tr><td style="text-align:center;color:var(--texto-light);padding:20px">Sin movimientos en este periodo</td></tr>`;
-  mov.forEach(m=>{
-    html+=`<tr><td class="bc-f">${fdd(m[0])}</td><td class="bc-c">${escHtml(m[1])}${m[2]?`<small>${escHtml(m[2])}</small>`:''}</td><td class="r${m[3]>0?' bc-mas':''}">${m[3]>0?'+':''}${n2(m[3])}</td><td class="r bc-s">${n2(m[4])}</td></tr>`;
+  const cuenta={};mov.forEach(m=>{const t=m[5]||'otro';cuenta[t]=(cuenta[t]||0)+1;});
+  const filtros=Object.keys(BC_TIPOS).filter(t=>cuenta[t]);
+  if(bcFiltro!=='todos'&&!cuenta[bcFiltro]) bcFiltro='todos';
+  html+=`<div class="bc-filtros"><button data-bcf="todos" class="${bcFiltro==='todos'?'on':''}">Todos ${mov.length}</button>${filtros.map(t=>`<button data-bcf="${t}" class="${bcFiltro===t?'on':''}"><span class="bc-tag t-${t}" style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px"></span>${BC_TIPOS[t]} ${cuenta[t]}</button>`).join('')}</div>`;
+  const vis=mov.filter(m=>bcFiltro==='todos'||(m[5]||'otro')===bcFiltro);
+  html+=`<div class="section"><div class="section-title">${vis.length} movimientos · actualizado ${fdd(r.actualizado||'')}</div><table class="bc-tabla"><tbody>`;
+  if(!vis.length) html+=`<tr><td style="text-align:center;color:var(--texto-light);padding:20px">Sin movimientos en este periodo</td></tr>`;
+  vis.forEach(m=>{
+    const pdfs=(m[7]||[]).filter(x=>x[1]).map(x=>`<a href="${escHtml(x[1])}" target="_blank" rel="noopener">📄 ${escHtml(x[0])}</a>`).join('');
+    html+=`<tr><td class="bc-x"><span class="bc-tag t-${m[5]||'otro'}"></span>${escHtml(m[6]||'')}${pdfs?`<div>${pdfs}</div>`:''}</td><td class="bc-f">${fdd(m[0])}</td><td class="bc-c">${escHtml(m[1])}${m[2]?`<small>${escHtml(m[2])}</small>`:''}</td><td class="r${m[3]>0?' bc-mas':''}">${m[3]>0?'+':''}${n2(m[3])}</td><td class="r bc-s">${n2(m[4])}</td></tr>`;
   });
   cont.innerHTML=html+`</tbody></table></div>`;
 }
@@ -2186,6 +2204,8 @@ document.getElementById('bc-tipos').addEventListener('click',e=>{
   renderBanco();
 });
 document.getElementById('bc-contenido').addEventListener('click',async e=>{
+  const f=e.target.closest('[data-bcf]');
+  if(f){bcFiltro=f.dataset.bcf;if(bcUltimo)dibujarBanco(...bcUltimo);return;}
   if(e.target.id!=='bc-ver') return;
   const pin=(document.getElementById('bc-pin').value||'').trim(),msg=document.getElementById('bc-msg');
   if(!pin){msg.className='pc-msg err';msg.textContent='Escribe el PIN.';return;}
