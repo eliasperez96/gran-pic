@@ -175,8 +175,14 @@
   .bc-tabla .bc-c small{display:block;font-weight:400;color:var(--texto-muted);font-size:10.5px;}
   .bc-tabla .bc-mas{color:var(--verde);}
   .bc-tabla .bc-s{color:var(--texto-muted);}
-  .bc-tabla .bc-x{width:38%;font-size:11.5px;}
-  .bc-tabla .bc-x a{color:var(--azul,#2563eb);text-decoration:none;margin-right:6px;white-space:nowrap;}
+  .bc-tabla{table-layout:fixed;}
+  .bc-tabla td.bc-f{width:56px;}
+  .bc-tabla td.bc-imp{width:86px;}
+  .bc-tabla .bc-x{font-size:12px;overflow-wrap:anywhere;}
+  .bc-tabla .bc-x b{font-weight:500;}
+  .bc-tabla .bc-x small,.bc-tabla .bc-imp small{display:block;font-size:10.5px;color:var(--texto-muted);font-weight:400;}
+  .bc-tabla .bc-x small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .bc-tabla .bc-pdfs a{color:var(--azul,#2563eb);text-decoration:none;margin-right:8px;font-size:11px;}
   .bc-x .bc-tag{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px;background:#bbb;}
   .bc-tag.t-factura{background:#3b82f6}.bc-tag.t-falta{background:#f59e0b}.bc-tag.t-sinid{background:#ef4444}
   .bc-tag.t-impuesto{background:#8b5cf6}.bc-tag.t-personal{background:#14b8a6}.bc-tag.t-cobro{background:#22c55e}
@@ -2189,7 +2195,7 @@ function dibujarBanco(r,d){
   if(!vis.length) html+=`<tr><td style="text-align:center;color:var(--texto-light);padding:20px">Sin movimientos en este periodo</td></tr>`;
   vis.forEach(m=>{
     const pdfs=(m[7]||[]).filter(x=>x[1]).map(x=>`<a href="${escHtml(x[1])}" target="_blank" rel="noopener">📄 ${escHtml(x[0])}</a>`).join('');
-    html+=`<tr><td class="bc-x"><span class="bc-tag t-${m[5]||'otro'}"></span>${escHtml(m[6]||'')}${pdfs?`<div>${pdfs}</div>`:''}</td><td class="bc-f">${fdd(m[0])}</td><td class="bc-c">${escHtml(m[1])}${m[2]?`<small>${escHtml(m[2])}</small>`:''}</td><td class="r${m[3]>0?' bc-mas':''}">${m[3]>0?'+':''}${n2(m[3])}</td><td class="r bc-s">${n2(m[4])}</td></tr>`;
+    html+=`<tr><td class="bc-f">${fdd(m[0])}</td><td class="bc-x"><b><span class="bc-tag t-${m[5]||'otro'}"></span>${escHtml(m[6]||'')}</b>${pdfs?`<div class="bc-pdfs">${pdfs}</div>`:''}<small>${escHtml(m[1])}${m[2]?' · '+escHtml(m[2]):''}</small></td><td class="r bc-imp"><span class="${m[3]>0?'bc-mas':''}">${m[3]>0?'+':''}${n2(m[3])}</span><small>${n2(m[4])}</small></td></tr>`;
   });
   cont.innerHTML=html+`</tbody></table></div>`;
 }
