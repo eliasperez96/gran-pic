@@ -187,6 +187,23 @@
   .bc-tag.t-factura{background:#3b82f6}.bc-tag.t-falta{background:#f59e0b}.bc-tag.t-sinid{background:#ef4444}
   .bc-tag.t-impuesto{background:#8b5cf6}.bc-tag.t-personal{background:#14b8a6}.bc-tag.t-cobro{background:#22c55e}
   .bc-tag.t-banco{background:#94a3b8}.bc-tag.t-financ{background:#64748b}.bc-tag.t-gasto{background:#a78bfa}
+  .bc-adj{display:inline-block;margin:4px 0 2px;font-size:11px;padding:3px 8px;border-radius:8px;border:0.5px dashed var(--gris-borde);background:var(--gris-fondo);cursor:pointer;color:var(--texto);}
+  .adj-fondo{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;}
+  .adj-fondo.on{display:flex;}
+  .adj-caja{background:#fff;width:100%;max-width:480px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px;box-sizing:border-box;}
+  @media(min-width:600px){.adj-fondo{align-items:center}.adj-caja{border-radius:16px}}
+  .adj-caja h3{margin:0 0 4px;font-size:15px;}
+  .adj-mov{font-size:11.5px;color:var(--texto-muted);margin-bottom:10px;}
+  .adj-drop{border:1.5px dashed var(--gris-borde);border-radius:12px;padding:18px;text-align:center;font-size:12.5px;cursor:pointer;color:var(--texto-muted);}
+  .adj-drop.sobre{background:#eef4ff;border-color:#3b82f6;}
+  .adj-form{display:none;margin-top:12px;}
+  .adj-form.on{display:block;}
+  .adj-form label{display:block;font-size:11px;color:var(--texto-muted);margin:8px 0 2px;}
+  .adj-form input,.adj-form select{width:100%;box-sizing:border-box;font-size:14px;padding:7px 8px;border:0.5px solid var(--gris-borde);border-radius:8px;}
+  .adj-dos{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .adj-tres{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
+  .adj-acc{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;}
+  .adj-aviso{font-size:11.5px;color:#b45309;margin-top:6px;}
   .bc-filtros{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;}
   .bc-filtros button{border:0.5px solid var(--gris-borde);background:#fff;border-radius:14px;padding:4px 10px;font-size:11.5px;cursor:pointer;}
   .bc-filtros button.on{background:var(--texto,#222);color:#fff;}
@@ -234,6 +251,24 @@
 </style>
 </head>
 <body>
+<div class="adj-fondo" id="adj-fondo" role="dialog" aria-modal="true" aria-label="Adjuntar factura">
+  <div class="adj-caja">
+    <h3>Adjuntar factura</h3>
+    <div class="adj-mov" id="adj-mov"></div>
+    <div class="adj-drop" id="adj-drop">Arrastra aquí el PDF de la factura<br>o toca para elegirlo</div>
+    <input type="file" id="adj-file" accept="application/pdf,.pdf" hidden>
+    <div class="pc-msg" id="adj-msg" style="margin-top:6px"></div>
+    <div class="adj-form" id="adj-form">
+      <label>Proveedor</label><input id="adj-prov" list="adj-provs" autocomplete="off"><datalist id="adj-provs"></datalist>
+      <div id="adj-nuevo" style="display:none"><label>Proveedor nuevo · categoría</label><select id="adj-cat"><option value="">Elige…</option><option>Comida</option><option>Bebida</option><option>Otros</option></select></div>
+      <div class="adj-dos"><div><label>Nº factura</label><input id="adj-num"></div><div><label>Fecha factura</label><input id="adj-fecha" type="date"></div></div>
+      <div class="adj-tres"><div><label>Base</label><input id="adj-base" inputmode="decimal"></div><div><label>IVA</label><input id="adj-iva" inputmode="decimal"></div><div><label>Total</label><input id="adj-total" inputmode="decimal"></div></div>
+      <label>Nombre en el banco (para reconocer sus próximos pagos)</label><input id="adj-alias">
+      <div class="adj-aviso" id="adj-aviso"></div>
+    </div>
+    <div class="adj-acc"><button class="pc-btn" id="adj-cancelar">Cancelar</button><button class="pc-btn" id="adj-guardar" disabled style="background:#222;color:#fff">Guardar factura</button></div>
+  </div>
+</div>
 <div class="pdf-modal" id="pdf-modal" role="dialog" aria-modal="true" aria-label="Factura en PDF">
   <div class="pdf-bar">
     <span class="pdf-tit" id="pdf-tit">Factura</span>
@@ -2195,7 +2230,7 @@ function dibujarBanco(r,d){
   if(!vis.length) html+=`<tr><td style="text-align:center;color:var(--texto-light);padding:20px">Sin movimientos en este periodo</td></tr>`;
   vis.forEach(m=>{
     const pdfs=(m[7]||[]).filter(x=>x[1]).map(x=>`<a href="${escHtml(x[1])}" target="_blank" rel="noopener">📄 ${escHtml(x[0])}</a>`).join('');
-    html+=`<tr><td class="bc-f">${fdd(m[0])}</td><td class="bc-x"><b><span class="bc-tag t-${m[5]||'otro'}"></span>${escHtml(m[6]||'')}</b>${pdfs?`<div class="bc-pdfs">${pdfs}</div>`:''}<small>${escHtml(m[1])}${m[2]?' · '+escHtml(m[2]):''}</small></td><td class="r bc-imp"><span class="${m[3]>0?'bc-mas':''}">${m[3]>0?'+':''}${n2(m[3])}</span><small>${n2(m[4])}</small></td></tr>`;
+    html+=`<tr><td class="bc-f">${fdd(m[0])}</td><td class="bc-x"><b><span class="bc-tag t-${m[5]||'otro'}"></span>${escHtml(m[6]||'')}</b>${pdfs?`<div class="bc-pdfs">${pdfs}</div>`:''}${(m[5]==='falta'||m[5]==='sinid')&&m[3]<0?`<button class="bc-adj" data-adj="${mov.indexOf(m)}">📎 Adjuntar factura</button>`:''}<small>${escHtml(m[1])}${m[2]?' · '+escHtml(m[2]):''}</small></td><td class="r bc-imp"><span class="${m[3]>0?'bc-mas':''}">${m[3]>0?'+':''}${n2(m[3])}</span><small>${n2(m[4])}</small></td></tr>`;
   });
   cont.innerHTML=html+`</tbody></table></div>`;
 }
@@ -2212,12 +2247,81 @@ document.getElementById('bc-tipos').addEventListener('click',e=>{
 document.getElementById('bc-contenido').addEventListener('click',async e=>{
   const f=e.target.closest('[data-bcf]');
   if(f){bcFiltro=f.dataset.bcf;if(bcUltimo)dibujarBanco(...bcUltimo);return;}
+  const a=e.target.closest('[data-adj]');
+  if(a){abrirAdjuntar(bcUltimo[0].movimientos[+a.dataset.adj]);return;}
   if(e.target.id!=='bc-ver') return;
   const pin=(document.getElementById('bc-pin').value||'').trim(),msg=document.getElementById('bc-msg');
   if(!pin){msg.className='pc-msg err';msg.textContent='Escribe el PIN.';return;}
   msg.className='pc-msg';msg.textContent='Comprobando…';
   try{await pedirBanco(pin,'2000-01-01','2000-01-01');guardarPin(pin);renderBanco();}
   catch(err){msg.className='pc-msg err';msg.textContent=err.message;}
+});
+// ── Adjuntar factura a un pago del banco (la IA la lee; se guarda en Drive y en Lista) ──
+let adjMov=null,adjPdf=null,adjNombre='',adjProvs=[];
+const adjEl=id=>document.getElementById(id);
+const numES=v=>{v=String(v||'').trim();if(!v)return 0;if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');return parseFloat(v)||0;};
+const fmtES=n=>(Math.round((Number(n)||0)*100)/100).toFixed(2).replace('.',',');
+function abrirAdjuntar(m){
+  adjMov=m;adjPdf=null;adjNombre='';
+  adjEl('adj-mov').textContent=`Pago del ${m[0].split('-').reverse().join('/')} · ${fmtES(m[3])} € · ${m[1]}${m[2]?' · '+m[2]:''}`;
+  adjEl('adj-form').classList.remove('on');adjEl('adj-guardar').disabled=true;
+  adjEl('adj-msg').className='pc-msg';adjEl('adj-msg').textContent='';adjEl('adj-file').value='';
+  adjEl('adj-drop').innerHTML='Arrastra aquí el PDF de la factura<br>o toca para elegirlo';
+  adjEl('adj-fondo').classList.add('on');document.body.style.overflow='hidden';
+}
+function cerrarAdjuntar(){adjEl('adj-fondo').classList.remove('on');document.body.style.overflow='';}
+function revisarAdj(){
+  const p=adjEl('adj-prov').value.trim(),nuevo=p&&!adjProvs.some(x=>x.toLowerCase()===p.toLowerCase());
+  adjEl('adj-nuevo').style.display=nuevo?'':'none';
+  const t=numES(adjEl('adj-total').value),b=numES(adjEl('adj-base').value),i=numES(adjEl('adj-iva').value);
+  const av=[];
+  if(adjMov&&t&&Math.abs(t-Math.abs(adjMov[3]))>0.02) av.push(`El total (${fmtES(t)} €) no coincide con el pago (${fmtES(Math.abs(adjMov[3]))} €): puede ser un pago parcial o de varias facturas.`);
+  if(t&&(b||i)&&Math.abs(b+i-t)>Math.max(0.05,t*0.005)) av.push(`Base + IVA = ${fmtES(b+i)} €, distinto del total.`);
+  adjEl('adj-aviso').innerHTML=av.map(escHtml).join('<br>');
+}
+async function cargarPdfAdj(file){
+  const msg=adjEl('adj-msg');
+  if(!file||!/pdf$/i.test(file.type||file.name)){msg.className='pc-msg err';msg.textContent='Tiene que ser un PDF.';return;}
+  if(file.size>15*1024*1024){msg.className='pc-msg err';msg.textContent='El PDF es demasiado grande (máx. 15 MB).';return;}
+  adjNombre=file.name;
+  adjPdf=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=ko;r.readAsDataURL(file);});
+  adjEl('adj-drop').textContent='📄 '+file.name;
+  msg.className='pc-msg';msg.textContent='Leyendo la factura con la IA…';
+  try{
+    const r=await fetch(API,{method:'POST',body:JSON.stringify({pin:leerPin(),accion:'leerFactura',pdf:adjPdf,banco:{fecha:adjMov[0],importe:adjMov[3],texto:adjMov[1]+(adjMov[2]?' · '+adjMov[2]:'')}})}).then(x=>x.json());
+    if(r.error) throw new Error(r.error);
+    const d=r.datos;adjProvs=r.proveedores||[];
+    adjEl('adj-provs').innerHTML=adjProvs.map(p=>`<option value="${escHtml(p)}">`).join('');
+    adjEl('adj-prov').value=d.proveedor_maestro||d.emisor||'';
+    adjEl('adj-num').value=d.numero_factura||'';
+    adjEl('adj-fecha').value=/^\d{4}-\d{2}-\d{2}$/.test(d.fecha||'')?d.fecha:adjMov[0];
+    adjEl('adj-base').value=fmtES(d.base_imponible);adjEl('adj-iva').value=fmtES(d.iva);adjEl('adj-total').value=fmtES(d.total);
+    adjEl('adj-alias').value=adjMov[5]==='sinid'?(adjMov[2]||adjMov[1]).slice(0,40):'';
+    adjEl('adj-cat').value='';
+    if(d.tipo_documento==='otro'){msg.className='pc-msg err';msg.textContent='⚠️ La IA dice que no parece una factura: '+(d.descripcion_documento||'');}
+    else{msg.className='pc-msg ok';msg.textContent='Revisa los datos y guarda.';}
+    adjEl('adj-form').classList.add('on');adjEl('adj-guardar').disabled=false;revisarAdj();
+  }catch(err){msg.className='pc-msg err';msg.textContent=err.message;}
+}
+adjEl('adj-drop').addEventListener('click',()=>adjEl('adj-file').click());
+adjEl('adj-file').addEventListener('change',e=>cargarPdfAdj(e.target.files[0]));
+['dragenter','dragover'].forEach(t=>adjEl('adj-drop').addEventListener(t,e=>{e.preventDefault();adjEl('adj-drop').classList.add('sobre');}));
+['dragleave','drop'].forEach(t=>adjEl('adj-drop').addEventListener(t,e=>{e.preventDefault();adjEl('adj-drop').classList.remove('sobre');}));
+adjEl('adj-drop').addEventListener('drop',e=>cargarPdfAdj(e.dataTransfer.files[0]));
+['adj-prov','adj-base','adj-iva','adj-total'].forEach(id=>adjEl(id).addEventListener('input',revisarAdj));
+adjEl('adj-cancelar').addEventListener('click',cerrarAdjuntar);
+adjEl('adj-fondo').addEventListener('click',e=>{if(e.target.id==='adj-fondo')cerrarAdjuntar();});
+adjEl('adj-guardar').addEventListener('click',async()=>{
+  const msg=adjEl('adj-msg'),btn=adjEl('adj-guardar');
+  const datos={proveedor:adjEl('adj-prov').value.trim(),categoria:adjEl('adj-cat').value,numero:adjEl('adj-num').value.trim(),fecha:adjEl('adj-fecha').value,
+    base:numES(adjEl('adj-base').value),iva:numES(adjEl('adj-iva').value),total:numES(adjEl('adj-total').value)};
+  btn.disabled=true;msg.className='pc-msg';msg.textContent='Guardando en Drive y en Lista…';
+  try{
+    const r=await fetch(API,{method:'POST',body:JSON.stringify({pin:leerPin(),accion:'guardarFactura',pdf:adjPdf,nombre:adjNombre,datos,aliasBanco:adjEl('adj-alias').value.trim()})}).then(x=>x.json());
+    if(r.error) throw new Error(r.error);
+    adjMov[5]='factura';adjMov[6]=`Factura ${r.proveedor} nº ${r.numero}`;adjMov[7]=[[r.numero,r.url]];
+    cerrarAdjuntar();if(bcUltimo)dibujarBanco(...bcUltimo);
+  }catch(err){msg.className='pc-msg err';msg.textContent=err.message;btn.disabled=false;}
 });
 document.getElementById('bc-prev').addEventListener('click',()=>{bcPeriodo=moverPeriodo(bcPeriodo,-1);renderBanco();});
 document.getElementById('bc-next').addEventListener('click',()=>{bcPeriodo=moverPeriodo(bcPeriodo,1);renderBanco();});
