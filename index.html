@@ -94,6 +94,13 @@
   .sem-scroll-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
   .sem-scroll-vertical{overflow-y:auto;max-height:55vh;-webkit-overflow-scrolling:touch;}
   .sem-table{border-collapse:collapse;width:100%;}
+  .sv-seg{display:flex;background:var(--gris-card);border:0.5px solid var(--gris-borde);border-radius:12px;padding:3px;margin-bottom:8px;gap:3px;}
+  .sv-seg button{flex:1;border:0;background:none;border-radius:9px;padding:7px 4px;font-size:12.5px;font-weight:600;color:var(--texto-muted);cursor:pointer;}
+  .sv-seg button.on{background:var(--azul-claro);color:#fff;}
+  #panel-op-semanal .periodo-nav{margin-bottom:8px;padding:6px 12px;}
+  #panel-op-semanal .section{padding:10px;}
+  #panel-op-semanal .section-title{margin-bottom:6px;}
+  #panel-op-semanal .sem-table td{padding:3px;}
   .sem-table thead tr th{position:sticky;top:0;z-index:3;}
   .sem-table thead tr:nth-child(2) th{top:22px;}
   .sem-table th{font-size:9px;font-weight:600;padding:4px 3px;text-align:right;white-space:nowrap;}
@@ -338,21 +345,25 @@
   </div>
 
   <div class="tab-panel" id="panel-op-semanal">
-    <div class="section">
-      <div class="section-title">Resumen por periodos de 13 semanas</div>
+    <div class="sv-seg" id="sv-seg">
+      <button data-sv="sem" class="on">Semanal</button><button data-sv="4">4 semanas</button><button data-sv="13">13 semanas</button>
+    </div>
+    <div class="periodo-nav" id="sv-nav">
+      <button class="periodo-btn" id="sv-prev">‹</button>
+      <span class="periodo-label" id="sv-label"></span>
+      <button class="periodo-btn" id="sv-next">›</button>
+    </div>
+    <div class="section" data-svp="13">
+      <div class="section-title">Periodos de 13 semanas — 2026 vs 2025</div>
       <div class="sem-scroll-wrap"><div id="periodos-tabla"></div></div>
     </div>
-    <div class="section">
-      <div class="section-title">Resumen por periodos de 4 semanas</div>
+    <div class="section" data-svp="4" style="display:none">
+      <div class="section-title">Periodos de 4 semanas — 2026 vs 2025</div>
       <div class="sem-scroll-wrap"><div id="periodos4-tabla"></div></div>
     </div>
-    <div class="section">
-      <div class="section-title">Detalle semanal — 2025 vs 2026</div>
-      <div class="sem-scroll-wrap">
-        <div class="sem-scroll-vertical">
-          <div id="sem-table-container"><div class="loading">Cargando...</div></div>
-        </div>
-      </div>
+    <div class="section" data-svp="sem" style="display:none">
+      <div class="section-title" id="sv-tit">Semanas — 2026 vs 2025</div>
+      <div class="sem-scroll-wrap"><div id="sem-table-container"><div class="loading">Cargando...</div></div></div>
     </div>
   </div>
 
@@ -872,10 +883,11 @@ function renderOperativaSemanal(){
   htmlPer4+=`</tbody></table>`;
   document.getElementById('periodos4-tabla').innerHTML=htmlPer4;
 
+  if(svTrim===null) svTrim=Math.max(0,periodos.indexOf(perActual));
   let html=`<table class="sem-table">${headersTabla('Sem')}<tbody>`;
   let totV25=0,totT25=0,totV26=0,totT26=0;
-  [{l:'P13',d:1,h:13},{l:'P26',d:14,h:26},{l:'P39',d:27,h:39},{l:'P53',d:40,h:53}].forEach(per=>{
-    html+=`<tr class="group-header"><td colspan="7">${per.l} — S${per.d} a S${per.h}</td></tr>`;
+  [periodos[svTrim]].map(p=>({l:p.label,d:p.desde,h:p.hasta})).forEach(per=>{
+    document.getElementById('sv-tit').textContent=`${per.l} · S${per.d} a S${per.h} — 2026 vs 2025`;
     for(let s=per.d;s<=per.h;s++){
       const d25=data[s]&&data[s][2025]&&data[s][2025].v>0?data[s][2025]:null;
       const d26=data[s]&&data[s][2026]&&data[s][2026].v>0?data[s][2026]:null;
@@ -889,7 +901,19 @@ function renderOperativaSemanal(){
   html+=filaData('Total',totV25>0?{v:totV25,p:totP25,t:totT25}:null,totV26>0?{v:totV26,p:totP26,t:totT26}:null,'total-sem',fmtE);
   html+=`</tbody></table>`;
   document.getElementById('sem-table-container').innerHTML=html;
+  // Vista elegida: Semanal (un trimestre, con flechas) / 4 semanas / 13 semanas
+  document.querySelectorAll('#sv-seg [data-sv]').forEach(b=>b.classList.toggle('on',b.dataset.sv===svVista));
+  document.querySelectorAll('#panel-op-semanal [data-svp]').forEach(d=>d.style.display=d.dataset.svp===svVista?'':'none');
+  document.getElementById('sv-nav').style.display=svVista==='sem'?'':'none';
+  const pt=periodos[svTrim];
+  document.getElementById('sv-label').textContent=`${pt.label} · Semanas ${pt.desde}–${pt.hasta}`;
+  document.getElementById('sv-prev').disabled=svTrim===0;document.getElementById('sv-next').disabled=svTrim===periodos.length-1;
+  document.getElementById('sv-prev').style.opacity=svTrim===0?.3:1;document.getElementById('sv-next').style.opacity=svTrim===periodos.length-1?.3:1;
 }
+let svVista='sem',svTrim=null;  // svTrim: 0..3 = P13, P26, P39, P53 (empieza en el trimestre en curso)
+document.getElementById('sv-seg').addEventListener('click',e=>{const b=e.target.closest('[data-sv]');if(!b)return;svVista=b.dataset.sv;renderOperativaSemanal();});
+document.getElementById('sv-prev').addEventListener('click',()=>{if(svTrim>0){svTrim--;renderOperativaSemanal();}});
+document.getElementById('sv-next').addEventListener('click',()=>{if(svTrim<3){svTrim++;renderOperativaSemanal();}});
 
 // ── OPERATIVA DIARIA ──────────────────────────────────────────────────────────
 
