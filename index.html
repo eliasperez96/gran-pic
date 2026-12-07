@@ -57,6 +57,23 @@
   .legend{display:flex;gap:14px;margin-top:10px;flex-wrap:wrap;}
   .legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--texto-muted);}
   .legend-dot{width:8px;height:8px;border-radius:2px;}
+  /* Op Diaria en el móvil: las tres semanas en una sola pantalla */
+  @media(max-width:600px){
+    #panel-op-diaria .periodo-nav{margin-bottom:8px;padding:6px 12px;}
+    #panel-op-diaria .section{padding:8px 10px;margin-bottom:8px;border-radius:12px;}
+    #panel-op-diaria .section-title{font-size:10.5px;margin-bottom:4px;}
+    #panel-op-diaria .day-chart{grid-template-columns:repeat(7,1fr) 50px;}
+    #panel-op-diaria .day-col{gap:1px;}
+    #panel-op-diaria .day-ticket{font-size:8px;padding:0 3px;}
+    #panel-op-diaria .day-total{font-size:11px;line-height:1.2;}
+    #panel-op-diaria .day-name{margin-top:1px;font-size:9px;}
+    #panel-op-diaria .total-col{gap:1px;padding-left:5px;}
+    #panel-op-diaria .tot-val{font-size:11px;line-height:1.2;}
+    #panel-op-diaria .tot-label{font-size:7px;}
+    #panel-op-diaria .tot-divider{margin:1px 0;}
+    #panel-op-diaria .legend{margin-top:4px;}
+    #panel-op-diaria #chart-actual .legend,#panel-op-diaria #chart-anterior .legend{display:none;}
+  }
   .data-table{width:100%;border-collapse:collapse;}
   .data-table th{font-size:10px;font-weight:600;color:var(--texto-muted);text-transform:uppercase;letter-spacing:0.3px;padding:6px 4px;border-bottom:1px solid var(--gris-borde);text-align:left;}
   .data-table th.r{text-align:right;}
@@ -918,7 +935,7 @@ function agruparProductos(sk){
 function renderGrafico(sk,titulo,containerId){
   const dias=agruparDiario(sk);
   const maxT=Math.max(...Object.values(dias).map(d=>d.total||d.comida+d.cena),1);
-  const BAR=80;
+  const BAR=innerWidth<=600?50:80;  // más bajo en el móvil: las tres semanas caben en una pantalla
   let totC=0,totCe=0,totCom=0,totV=0;
   for(let i=1;i<=7;i++){totC+=dias[i].comida;totCe+=dias[i].cena;totCom+=dias[i].total||0;totV+=dias[i].ventas;}
   const ticket=totCom>0?totV/totCom:0;
