@@ -355,7 +355,7 @@
   </div>
 
   <div class="tab-panel" id="panel-banco">
-    <div class="pl-tipos" id="bc-tipos"></div>
+    <div class="pl-tipos" id="bc-tipos" style="display:none"></div>
     <div class="periodo-nav">
       <button class="periodo-btn" id="bc-prev">‹</button>
       <span class="periodo-label" id="bc-label">...</span>
@@ -2179,9 +2179,9 @@ let bcCal='cont',bcTipo='mes',bcModo='periodo',bcPeriodo=null;
 const bcCache={};
 function renderBanco(){
   const seg=(attr,opts,act)=>`<div class="pl-seg">${Object.entries(opts).map(([k,t])=>`<button data-${attr}="${k}" class="${k===act?'on':''}">${t}</button>`).join('')}</div>`;
-  document.getElementById('bc-tipos').innerHTML=seg('cal',PL_CALENDARIOS,bcCal)
-    +`<div class="pl-tipos">${Object.entries(PL_TAMANOS[bcCal]).map(([k,t])=>`<button class="pl-tipo${k===bcTipo?' on':''}" data-tipo="${k}">${t}</button>`).join('')}</div>`
-    +(bcTipo==='anio'?'':seg('modo',Object.assign({},PL_MODOS,{ltm:bcCal==='op'?'Últ. 52 semanas':'Últ. 12 meses'}),bcModo));
+  // Banco: solo mes contable, sin selectores de calendario, tamaño ni modo
+  bcCal='cont';bcTipo='mes';bcModo='periodo';
+  document.getElementById('bc-tipos').style.display='none';
   const hoy=new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate());
   if(!bcPeriodo) bcPeriodo=periodoDe(bcTipo,hoy);
   const modo=bcTipo==='anio'?'periodo':bcModo;
