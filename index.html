@@ -94,6 +94,7 @@
   .sem-scroll-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
   .sem-scroll-vertical{overflow-y:auto;max-height:55vh;-webkit-overflow-scrolling:touch;}
   .sem-table{border-collapse:collapse;width:100%;}
+  .sem-table .g0{border-left:1px solid var(--gris-borde);}
   .sv-seg{display:flex;background:var(--gris-card);border:0.5px solid var(--gris-borde);border-radius:12px;padding:3px;margin-bottom:8px;gap:3px;}
   .sv-seg button{flex:1;border:0;background:none;border-radius:9px;padding:7px 4px;font-size:12.5px;font-weight:600;color:var(--texto-muted);cursor:pointer;}
   .sv-seg button.on{background:var(--azul-claro);color:#fff;}
@@ -801,8 +802,9 @@ function headersTabla(labelCol){
   return `<thead>
     <tr>
       <th class="h-per stick" style="min-width:52px">${labelCol}</th>
-      <th class="h-26">Comen.</th><th class="h-26">€/Com.</th><th class="h-26">k€</th>
-      <th class="h-d">ΔV</th><th class="h-d">ΔP</th><th class="h-d">ΔT</th>
+      <th class="h-26 g0">Comen.</th><th class="h-d">Δ</th>
+      <th class="h-26 g0">€/Com.</th><th class="h-d">Δ</th>
+      <th class="h-26 g0">Ventas</th><th class="h-d">Δ</th>
     </tr>
   </thead>`;
 }
@@ -822,11 +824,11 @@ function filaData(labelHtml,d25,d26,clsExtra,fmtVentas){
     :em();
   return `<tr class="${clsExtra}">
     <td class="stick">${labelHtml}</td>
-    <td>${v26>0?`<span class="val-26">${fmt(v26)}</span>`:em()}</td>
-    <td>${p26>0?`<span class="val-26">${fmtPint(p26)}</span>`:em()}</td>
-    <td>${t26>0?`<span class="val-26">${fmtVentas(t26)}</span>`:em()}</td>
+    <td class="g0">${v26>0?`<span class="val-26">${fmt(v26)}</span>`:em()}</td>
     <td>${dc(dv,avV,'')}</td>
+    <td class="g0">${p26>0?`<span class="val-26">${fmtPint(p26)}</span>`:em()}</td>
     <td>${dc(dp,avP,'€')}</td>
+    <td class="g0">${t26>0?`<span class="val-26">${fmtVentas(t26)}</span>`:em()}</td>
     <td>${dc(dt,avT,'€')}</td>
   </tr>`;
 }
