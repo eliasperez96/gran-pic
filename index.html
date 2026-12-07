@@ -889,7 +889,7 @@ function renderOperativaSemanal(){
   let html=`<table class="sem-table">${headersTabla('Sem')}<tbody>`;
   let totV25=0,totT25=0,totV26=0,totT26=0;
   [periodos[svTrim]].map(p=>({l:p.label,d:p.desde,h:p.hasta})).forEach(per=>{
-    document.getElementById('sv-tit').textContent=`${per.l} · S${per.d} a S${per.h} — 2026 vs 2025`;
+    document.getElementById('sv-tit').textContent=`Trimestre ${svTrim+1} (${per.l}) — 2026 vs 2025`;
     for(let s=per.d;s<=per.h;s++){
       const d25=data[s]&&data[s][2025]&&data[s][2025].v>0?data[s][2025]:null;
       const d26=data[s]&&data[s][2026]&&data[s][2026].v>0?data[s][2026]:null;
@@ -908,7 +908,7 @@ function renderOperativaSemanal(){
   document.querySelectorAll('#panel-op-semanal [data-svp]').forEach(d=>d.style.display=d.dataset.svp===svVista?'':'none');
   document.getElementById('sv-nav').style.display=svVista==='sem'?'':'none';
   const pt=periodos[svTrim];
-  document.getElementById('sv-label').textContent=`${pt.label} · Semanas ${pt.desde}–${pt.hasta}`;
+  document.getElementById('sv-label').textContent=`Trimestre ${svTrim+1} · Semanas ${pt.desde}–${pt.hasta}`;
   document.getElementById('sv-prev').disabled=svTrim===0;document.getElementById('sv-next').disabled=svTrim===periodos.length-1;
   document.getElementById('sv-prev').style.opacity=svTrim===0?.3:1;document.getElementById('sv-next').style.opacity=svTrim===periodos.length-1?.3:1;
 }
